@@ -76,12 +76,11 @@ Every platform profile (`implementation/{platform}/PLATFORM_PROFILE.md`) carries
 
 ## 5. The product layout declaration
 
-A product declares its layout in Semantic metadata the build already writes, extended by four attributes. The build records them from the build context. A designer never supplies one.
+A product declares its layout in Semantic metadata the build already writes, extended by two attributes. The build records them from the build context. A designer never supplies one.
 
 | Fact | Where it is recorded | Notes |
 |---|---|---|
-| Platform | `DataProductRegistry.platform_profile` | The platform anchor: a directory under `implementation/`. |
-| Standard version | `DataProductRegistry.standard_version` | The `version` of the Master Design the product was built against. |
+| Platform and standard version | `StandardDeclaration` (the `STANDARD` row) | The platform anchor, a directory under `implementation/`, and the `version` of the Master Design the product was built against. |
 | Container of each module's objects, by object role | `DataProductMap` | One row per module and object type, as today. This is the module's layer-to-container declaration. |
 | Storage binding of an entity | `EntityMetadata.container_name`, `table_name` | The `STORAGE` binding. |
 | Access and consumer bindings of an entity | `AccessObject` | One row per object, with `object_type` giving the layer role (§3). |
@@ -116,7 +115,7 @@ A reader never derives the Semantic container from a naming convention. Where th
 
 An override at priority 1 or 2 is local to the evaluator and is never written into the product.
 
-**An undeclared layout.** When priority 3 supplies nothing because the product has not recorded `platform_profile` and `standard_version`, or has no layer bindings, the evaluator resolves at priority 4, reports the issue code `LAYOUT_NOT_DECLARED`, and proposes the declaration it inferred as a repair candidate ([validation pattern](../patterns/validation.md)). The absence is a gap in the product's metadata, not a defect in its design.
+**An undeclared layout.** When priority 3 supplies nothing because the product has no `STANDARD` declaration, or has no layer bindings, the evaluator resolves at priority 4, reports the issue code `LAYOUT_NOT_DECLARED`, and proposes the declaration it inferred as a repair candidate ([validation pattern](../patterns/validation.md)). The absence is a gap in the product's metadata, not a defect in its design.
 
 ## 7. Evaluator rules
 
@@ -151,7 +150,7 @@ When the Semantic module is deployed, the build records `DD-LAYOUT-001` in the p
 
 - `INV-LAYOUT-001`: every platform profile declares exactly one `Layout:` block that satisfies §4.1.
 - `INV-LAYOUT-002`: a layer role is derived from an object role by the mapping in §3; no product records a layer role the mapping does not produce.
-- `INV-LAYOUT-003`: a product built to this standard records its `platform_profile` and `standard_version` in its registry, and the build supplies both.
+- `INV-LAYOUT-003`: a product built to this standard records its platform and standard version in its `STANDARD` declaration, and the build supplies both.
 - `INV-LAYOUT-004`: a reader resolves a product's objects by layer role and declared binding, never from a suffix, prefix or pattern in a name.
 - `INV-LAYOUT-005`: names resolve in the order of §6; an override is never written into the product; an undeclared layout is reported as `LAYOUT_NOT_DECLARED` and never silently defaulted.
 - `INV-LAYOUT-006`: every declared binding names an object that exists on the platform.
