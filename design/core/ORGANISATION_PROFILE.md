@@ -13,6 +13,8 @@ normative: true
 
 An **organisation profile** is how an organisation configures the standards for its own environment: where objects are placed, what they are called, which principals reach them, how its classification scheme maps onto the design's sensitivity markers, what retention it permits, how its environments differ, and which existing structures a product adopts. It is written once per organisation and platform and reused by every product built there, so no design specification, standard or template has to encode one organisation's conventions ([Platform Implementation Authoring Standard](IMPLEMENTATION_AUTHORING.md) §4).
 
+**A profile decides names; the product declares them.** The names a profile derives are recorded in the product's Semantic module as its layout declaration, and readers resolve names from that record, never by applying the profile's templates ([Platform Layout Standard](PLATFORM_LAYOUT.md)). Each object role is also a layer role there: `table` is `STORAGE`, `base_view` is `ACCESS` and `consumer_view` is `CONSUMER`.
+
 A profile is two TOML files:
 
 - **The design configuration**, `design.toml`: what holds for every design on any platform. The organisation's name, its classification scheme and the retention it permits. It names no platform, so the design role may read it.

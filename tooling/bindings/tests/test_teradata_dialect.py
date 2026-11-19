@@ -277,7 +277,7 @@ class TeradataDialect(unittest.TestCase):
 
     # ---- the metadata contract (release 2.0.0) as Teradata renders it -----------------
     CONTRACT = ("contract-identity", "contract-keys", "contract-relationships", "contract-access-columns",
-                "contract-composition", "comment-coverage")
+                "contract-composition", "contract-layout", "comment-coverage")
 
     def view_statement(self, label, name):
         """The REPLACE VIEW statement the build renders for a placed standard-owned relation."""

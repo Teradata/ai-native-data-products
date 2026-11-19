@@ -757,6 +757,11 @@ class EngineTests:
             "member_seq": 1, "member_entity": "domain.ticket",
             "member_role": "INNER", "is_grain_contributor": True}))
 
+    def test_the_layout_check_detects_a_consumer_view_with_no_audience(self):
+        self.breaks("contract-layout", lambda: self.con.execute(
+            f"UPDATE {self.table('AccessObject')} SET {self.col('AccessObject', 'consumer_audience')} = NULL "
+            f"WHERE {self.col('AccessObject', 'object_type')} = 'CONSUMER_VIEW'"))
+
     def test_the_comment_coverage_check_detects_an_uncommented_view_column(self):
         self.breaks("comment-coverage", lambda: self.uncomment(
             self.view("Ticket"), self.binding.ident(named(self.ctx, "Ticket")["view_columns"][0]["physical_name"])))

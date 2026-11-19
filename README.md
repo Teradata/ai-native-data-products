@@ -14,9 +14,9 @@ A modular library of data design patterns for building **AI-Native Data Products
 | 130 | [The five patterns](#the-five-patterns) | The cross-cutting patterns modules apply |
 | 144 | [Deployment order](#deployment-order) | Which module deploys first, and why that differs from design order |
 | 158 | [Tooling](#tooling) | The linters, catalogue, skill check and binding tools, with their commands |
-| 192 | [Key principles](#key-principles) | The principles the standards hold to |
-| 203 | [Learn More](#learn-more) | Blogs and further reading |
-| 217 | [License](#license) | Licence and authorship |
+| 199 | [Key principles](#key-principles) | The principles the standards hold to |
+| 210 | [Learn More](#learn-more) | Blogs and further reading |
+| 224 | [License](#license) | Licence and authorship |
 <!-- index:end -->
 
 ## The design / implementation split
@@ -173,6 +173,13 @@ python tooling/evals/spec_lint.py path/to/design_specification.md
 
 ```bash
 python tooling/catalogue/build_catalogue.py
+```
+
+`tooling/build/platform_layout.py` checks that every platform profile declares its layout under the [Platform Layout Standard](design/core/PLATFORM_LAYOUT.md), and exports the declarations as JSON for evaluators to load:
+
+```bash
+python tooling/build/platform_layout.py
+python tooling/build/platform_layout.py --json
 ```
 
 `tooling/skill/verify_skill.py` checks that the repository is a well-formed agent skill: frontmatter, the `SKILL.md` and role-file line budgets, and that every path the routing names actually exists.

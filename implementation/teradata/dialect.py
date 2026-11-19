@@ -271,6 +271,29 @@ class TeradataDialect(PortableDialect):
             f"      CASE a.{c('AccessObject', 'object_type')} WHEN 'TABLE' THEN 'base' WHEN 'BASE_VIEW' THEN 'governed'",
             "           WHEN 'CONSUMER_VIEW' THEN 'current' ELSE 'history' END"])
 
+    def check_contract_layout(self):
+        c, who, what = self.col, self.who, self.what
+        ao, sd, reg = self.tbl("AccessObject"), self.tbl("StandardDeclaration"), self.tbl("DataProductRegistry")
+        oi, active, kind = c("AccessObject", "object_identity"), c("AccessObject", "is_active"), c("AccessObject", "object_type")
+        aud, sem, ent = c("AccessObject", "consumer_audience"), c("AccessObject", "access_semantics"), c("AccessObject", "represents_entity")
+        pid, ck, d_active = c("StandardDeclaration", "product_id"), c("StandardDeclaration", "component_kind"), c("StandardDeclaration", "is_active")
+        r_pid = c("DataProductRegistry", "product_id")
+        return "\n".join([
+            f"SELECT {who('a.' + oi)} AS object_identity, {what('consumer view has no audience')} AS defect",
+            f"FROM {ao} a", f"WHERE a.{active} = 1 AND a.{kind} = 'CONSUMER_VIEW' AND a.{aud} IS NULL",
+            "UNION ALL",
+            f"SELECT {who('a.' + oi)}, {what('audience on an object that is not a consumer view')}",
+            f"FROM {ao} a", f"WHERE a.{active} = 1 AND a.{kind} <> 'CONSUMER_VIEW' AND a.{aud} IS NOT NULL",
+            "UNION ALL",
+            f"SELECT {who('a.' + ent)}, {what('consumer views share an audience and access semantics')}",
+            f"FROM {ao} a", f"WHERE a.{active} = 1 AND a.{kind} = 'CONSUMER_VIEW' AND a.{ent} IS NOT NULL",
+            f"GROUP BY a.{ent}, a.{aud}, a.{sem}", "HAVING COUNT(*) > 1",
+            "UNION ALL",
+            f"SELECT {who('r.' + r_pid)}, {what('LAYOUT_NOT_DECLARED: no STANDARD declaration')}",
+            f"FROM {reg} r", f"WHERE r.{c('DataProductRegistry', 'is_active')} = 1",
+            f"  AND NOT EXISTS (SELECT 1 FROM {sd} d WHERE d.{pid} = r.{r_pid}",
+            f"                  AND d.{ck} = 'STANDARD' AND d.{d_active} = 1)"])
+
     def check_contract_keys(self):
         c, who, what = self.col, self.who, self.what
         em, kd, kc = self.tbl("EntityMetadata"), self.tbl("KeyDefinition"), self.tbl("KeyColumn")
