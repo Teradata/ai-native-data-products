@@ -36,6 +36,7 @@ class PortableDialect(Dialect):
     CHECKS = (("entity", "metadata"), ("entity", "temporal"), ("relationship", "reference"),
               ("module", "semantic"), ("module", "memory"), ("contract", "identity"), ("contract", "keys"),
               ("contract", "relationships"), ("contract", "access-columns"), ("contract", "composition"),
+              ("contract", "layout"),
               ("product", "comment-coverage"))
 
     # ---- expressions a platform may spell differently --------------------------------------
@@ -314,6 +315,10 @@ class PortableDialect(Dialect):
                         "represents_entity": x["logical_id"],
                         "is_agent_consumable": role in ("consumer_view", "function"),
                         "is_primary": role == "consumer_view",
+                        "consumer_audience": "ALL" if role == "consumer_view" else None,
+                        "access_semantics": (None if not x["history"] else
+                                             {"consumer_view": "CURRENT_ONLY", "function": "POINT_IN_TIME",
+                                              "procedure": "POINT_IN_TIME"}.get(role, "FULL_HISTORY")),
                         "resolves_to_object": x["logical_id"] + ":base" if role != "table" and "table" in x["objects"] else None,
                         "access_note": x["description"]}))
                     if role == "consumer_view" and acccol:
@@ -329,6 +334,7 @@ class PortableDialect(Dialect):
                             "object_identity": b["logical_id"], "container_name": obj["container"], "object_name": obj["name"],
                             "object_type": role.upper(), "access_role": "PASSTHROUGH", "represents_entity": None,
                             "is_agent_consumable": True, "is_primary": False,
+                            "consumer_audience": None, "access_semantics": None,
                             "access_note": f"Similarity search over the {b['name']} embedding of {b['entity']}."}))
         primary = named("PrimaryObject")
         if primary and dmap:
@@ -1020,6 +1026,30 @@ class PortableDialect(Dialect):
             f"  AND a.{oi} <> a.{self.col('AccessObject', 'represents_entity')} || ':' ||",
             f"      CASE a.{self.col('AccessObject', 'object_type')} WHEN 'TABLE' THEN 'base' WHEN 'BASE_VIEW' THEN 'governed'",
             "           WHEN 'CONSUMER_VIEW' THEN 'current' ELSE 'history' END"])
+
+    def check_contract_layout(self):
+        """INV-SEMANTIC-021 and the layout declaration: every consumer view names its audience, no
+        other object does, no two consumer views of an entity are the same, and the product
+        declares the standard it was built to (Platform Layout Standard, sections 5 and 6)."""
+        c, ao, sd, reg = self.col, self.tbl("AccessObject"), self.tbl("StandardDeclaration"), self.tbl("DataProductRegistry")
+        oi, active, kind = c("AccessObject", "object_identity"), c("AccessObject", "is_active"), c("AccessObject", "object_type")
+        aud, sem, ent = c("AccessObject", "consumer_audience"), c("AccessObject", "access_semantics"), c("AccessObject", "represents_entity")
+        pid, ck, d_active = c("StandardDeclaration", "product_id"), c("StandardDeclaration", "component_kind"), c("StandardDeclaration", "is_active")
+        return "\n".join([
+            f"SELECT a.{oi}::TEXT AS identity, 'consumer view has no audience' AS defect",
+            f"FROM {ao} a", f"WHERE a.{active} AND a.{kind} = 'CONSUMER_VIEW' AND a.{aud} IS NULL",
+            "UNION ALL",
+            f"SELECT a.{oi}::TEXT, 'audience on an object that is not a consumer view'",
+            f"FROM {ao} a", f"WHERE a.{active} AND a.{kind} <> 'CONSUMER_VIEW' AND a.{aud} IS NOT NULL",
+            "UNION ALL",
+            f"SELECT a.{ent}::TEXT, 'consumer views share an audience and access semantics'",
+            f"FROM {ao} a", f"WHERE a.{active} AND a.{kind} = 'CONSUMER_VIEW' AND a.{ent} IS NOT NULL",
+            f"GROUP BY a.{ent}, a.{aud}, a.{sem}", "HAVING count(*) > 1",
+            "UNION ALL",
+            f"SELECT r.{c('DataProductRegistry', 'product_id')}::TEXT, 'LAYOUT_NOT_DECLARED: no STANDARD declaration'",
+            f"FROM {reg} r", f"WHERE r.{c('DataProductRegistry', 'is_active')}",
+            f"  AND NOT EXISTS (SELECT 1 FROM {sd} d WHERE d.{pid} = r.{c('DataProductRegistry', 'product_id')}",
+            f"                  AND d.{ck} = 'STANDARD' AND d.{d_active})"])
 
     def check_contract_keys(self):
         """INV-SEMANTIC-017: every entity has a key; the columns of a key are ordered 1..n and

@@ -97,34 +97,26 @@ class EveryRuleCanFail(unittest.TestCase):
 
 
 class TheProductDeclaresItsLayout(unittest.TestCase):
-    """Every binding carries the columns the Semantic module defines (Platform Layout Standard, section 5)."""
+    """The Semantic module defines the layout attributes, and the dialects register and check them
+    (Platform Layout Standard, section 5)."""
 
     def test_the_design_defines_the_attributes(self):
-        for attribute in ("platform_profile", "standard_version", "consumer_audience", "access_semantics"):
+        for attribute in ("consumer_audience", "access_semantics"):
             self.assertIn(f"  {attribute}: ", SEMANTIC)
 
-    def test_every_binding_carries_them(self):
-        files = {
-            "teradata": [REPO_ROOT / "implementation/teradata/modules/semantic/03-registry.sql",
-                         REPO_ROOT / "implementation/teradata/modules/semantic/07-access-object.sql.j2"],
-            "postgres": [REPO_ROOT / "implementation/postgres/modules/semantic/entities.json"],
-            "duckdb": [REPO_ROOT / "implementation/duckdb/model.py"],
-        }
-        for platform, paths in files.items():
-            text = "\n".join(p.read_text(encoding="utf-8") for p in paths)
-            for attribute in ("platform_profile", "standard_version", "consumer_audience", "access_semantics", "object_type"):
-                with self.subTest(platform=platform, attribute=attribute):
-                    self.assertIn(attribute, text)
+    def test_the_platform_and_standard_version_are_declared_by_the_standard_declaration(self):
+        self.assertIn("Entity: StandardDeclaration", SEMANTIC)
+        self.assertNotIn("platform_profile", SEMANTIC)
 
-    def test_the_build_context_records_platform_and_standard_version(self):
-        master = (REPO_ROOT / "design" / "core" / "MASTER_DESIGN.md").read_text(encoding="utf-8")
-        version = re.search(r"^version:\s*(\S+)", master, re.M).group(1)
-        for profile in ("organisation-profile.md", "organisation-profile-type-grouped.md"):
-            with self.subTest(profile=profile):
-                context, findings = resolve(EXAMPLE / "design-output" / "design_specification.md", EXAMPLE / profile)
-                self.assertEqual([str(f) for f in findings], [])
-                self.assertEqual(context["standard_version"], version)
-                self.assertEqual(context["platform"]["name"], "teradata")
+    def test_the_portable_dialect_registers_and_checks_them(self):
+        text = (REPO_ROOT / "implementation/portable/dialect.py").read_text(encoding="utf-8")
+        for needle in ("consumer_audience", "access_semantics", "check_contract_layout", '("contract", "layout")'):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, text)
+
+    def test_teradata_overrides_the_check(self):
+        text = (REPO_ROOT / "implementation/teradata/dialect.py").read_text(encoding="utf-8")
+        self.assertIn("def check_contract_layout", text)
 
 
 if __name__ == "__main__":

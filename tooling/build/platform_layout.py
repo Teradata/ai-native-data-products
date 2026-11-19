@@ -43,7 +43,7 @@ def load_standard(path: Path = STANDARD) -> Dict[str, FieldSpec]:
 
 
 def platforms() -> List[str]:
-    return sorted(p.name for p in IMPLEMENTATION.iterdir() if p.is_dir() and not p.name.startswith("_"))
+    return sorted(p.name for p in IMPLEMENTATION.iterdir() if (p / "binding.toml").is_file())
 
 
 def profile_path(platform: str) -> Path:
