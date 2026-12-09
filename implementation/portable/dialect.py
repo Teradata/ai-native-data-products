@@ -75,20 +75,39 @@ class PortableDialect(Dialect):
 
     def insert(self, rel, values, sql=None):
         """One row of a standard-owned relation by logical attribute name: `values` are Python
-        values, `sql` SQL expressions; temporal columns not supplied take their open-row values."""
-        sql, defaults, names, exprs = sql or {}, self.open_row(), [], []
+        values, `sql` SQL expressions; temporal columns not supplied take their open-row values.
+        The row is written only when no current row already holds every seeded value, so a
+        redeploy over a product that keeps its rows adds none."""
+        sql, defaults, names, exprs, match = sql or {}, self.open_row(), [], [], []
         for col in rel["columns"]:
             name = col["name"]
             if name in values:
                 names.append(col["physical_name"])
                 exprs.append(self.value(values[name]))
+                if self.matchable(col):
+                    match.append(self.same(col, values[name]))
             elif name in sql:
                 names.append(col["physical_name"])
                 exprs.append(sql[name])
+                if self.matchable(col):
+                    match.append(f"{self.ident(col['physical_name'])} = {sql[name]}")
             elif name in defaults and (col["origin"] == "temporal" or name in ("is_active", "is_deleted")):
                 names.append(col["physical_name"])
                 exprs.append(defaults[name])
-        return f"INSERT INTO {self.qualified(rel['objects']['table'])} ({self.cols(names)})\nVALUES ({', '.join(exprs)});"
+        table = self.qualified(rel["objects"]["table"])
+        where = "".join(f"{m} AND " for m in match)
+        return (f"INSERT INTO {table} ({self.cols(names)})\nSELECT {', '.join(exprs)}\n"
+                f"WHERE NOT EXISTS (SELECT 1 FROM {table} WHERE {where}{self.current(rel)});")
+
+    def matchable(self, col):
+        """Whether a seeded column decides that a row already exists: every column but the
+        standard's own bookkeeping (timestamps and flags the build stamps)."""
+        return not col.get("canonical")
+
+    def same(self, col, v):
+        """The condition that a column holds a seeded Python value; NULL matches NULL."""
+        name = self.ident(col["physical_name"])
+        return f"{name} IS NULL" if v is None else f"{name} = {self.value(v)}"
 
     def ref(self, target, match):
         """The key of the current row of `target` whose logical attributes match `match`, so a

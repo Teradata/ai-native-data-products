@@ -535,6 +535,21 @@ class EngineTests:
         failing = [r for r in run_checks(self.con, self.manifest) if r["status"] != "PASSED"]
         self.assertEqual(failing, [])
 
+    def test_seed_rows_rerun_without_adding_rows(self):
+        """A redeploy over a product that already holds its seed rows adds none: every seed
+        insert skips a row whose seeded values are already current."""
+        self.deploy()
+        seeds = [s for name in self.manifest["phases"] for s in statements(self.files[name])
+                 if s.lstrip().upper().startswith("INSERT INTO")]
+        self.assertTrue(seeds)
+        tables = sorted({re.match(r"\s*INSERT INTO (\S+)", s).group(1) for s in seeds})
+        before = {t: self.q(f"SELECT count(*) FROM {t}")[0][0] for t in tables}
+        self.run_writes(seeds)
+        after = {t: self.q(f"SELECT count(*) FROM {t}")[0][0] for t in tables}
+        self.assertEqual(after, before)
+        failing = [r for r in run_checks(self.con, self.manifest) if r["status"] != "PASSED"]
+        self.assertEqual(failing, [])
+
     def test_an_unrelated_product_deploys_and_every_check_passes(self):
         self.deploy(CUSTORD)
         failing = [r for r in run_checks(self.con, self.manifest) if r["status"] != "PASSED"]
