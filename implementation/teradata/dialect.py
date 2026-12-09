@@ -34,6 +34,10 @@ class TeradataDialect(PortableDialect):
     def comment(self, text):
         return self.literal((text or "")[:COMMENT_LIMIT])
 
+    def matchable(self, col):
+        """Teradata cannot compare a CLOB or JSON column, so it does not decide a seed match."""
+        return super().matchable(col) and not col["physical_type"].startswith(("CLOB", "JSON"))
+
     def deploy(self, phases):
         """The phases in order: a failure stops the script and leaves what ran, which a
         redeploy replaces."""
